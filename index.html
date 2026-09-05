@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Stay-In-Touch Tracker</title>
+
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#8FA396" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="In Touch" />
+<link rel="apple-touch-icon" href="apple-touch-icon.png" />
+<link rel="icon" href="icon-192.png" />
+<style>
+:root {
+  --paper: #F5F0E6;
+  --paper-edge: #EFE2CC;
+  --card: #FFFFFF;
+  --ink: #363634;
+  --ink-soft: #7A7D78;
+  --accent: #8FA396;
+  --accent-dark: #66796D;
+  --green: #4F9A5D;
+  --amber: #D9A441;
+  --red: #C0392B;
+  --line: #E3D8BF;
+  --font-serif: Palatino, 'Palatino Linotype', 'Iowan Old Style', Georgia, serif;
+  --font-sans: -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--paper);
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--ink);
+  padding: 24px 16px 60px;
+}
+
+.page {
+  max-width: 620px;
+  margin: 0 auto;
+  position: relative;
+  padding-left: 18px;
+}
+
+.page::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: linear-gradient(to bottom, transparent, var(--accent) 6%, var(--accent) 94%, transparent);
+  opacity: 0.25;
+}
+
+.header h1 {
+  font-family: var(--font-serif);
+  font-size: 2rem;
+  font-weight: 600;
+  margin: 0 0 4px;
+  color: #1A1A1A;
+}
+
+h2 {
+  font-family: var(--font-serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 0 0 12px;
+  color: var(--ink);
+}
+
+.today-section { margin-bottom: 34px; }
+
+.banner {
+  background: #FBEFE0;
+  border: 1px solid var(--amber);
+  border-radius: 10px;
+  padding: 12px 14px;
+  color: var(--ink);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  margin-bottom: 20px;
+}
+
+.caught-up {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 18px;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.today-cards { display: flex; flex-direction: column; gap: 12px; }
+
+.today-card {
+  background: #FDF8EF;
+  border-left: 4px solid var(--accent);
+  border-radius: 10px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 3px rgba(58, 51, 42, 0.08);
+}
+
+.today-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.today-name { font-family: var(--font-serif); font-weight: 600; font-size: 1.05rem; }
+.today-ago { color: var(--accent-dark); font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+.today-note { color: var(--ink-soft); font-size: 0.88rem; font-style: italic; margin-bottom: 10px; line-height: 1.4; }
+
+.tag {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  background: var(--paper-edge);
+  border-radius: 999px;
+  padding: 2px 9px;
+  white-space: nowrap;
+}
+
+.list-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.controls { margin-bottom: 14px; }
+
+.search {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  background: var(--card);
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.search:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.filter-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 0.82rem;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+.chip-active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.rows { display: flex; flex-direction: column; }
+.rows.frozen .row-actions { opacity: 0.35; pointer-events: none; }
+
+.row { display: flex; align-items: flex-start; gap: 10px; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+
+.dot { width: 9px; height: 9px; border-radius: 50%; margin-top: 6px; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,0.18); }
+
+.row-main { flex: 1; min-width: 0; }
+.row-line1 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row-name { font-family: var(--font-serif); font-weight: 600; font-size: 1rem; }
+.row-line2 { margin-top: 2px; font-size: 0.85rem; color: var(--ink-soft); display: flex; gap: 6px; flex-wrap: wrap; }
+.row-note { overflow: hidden; text-overflow: ellipsis; }
+.row-actions { display: flex; gap: 4px; flex: none; }
+.row-confirm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.85rem; color: var(--ink); }
+
+.empty { color: var(--ink-soft); font-size: 0.9rem; padding: 16px 4px; }
+
+.footer { display: flex; gap: 10px; margin-top: 32px; flex-wrap: wrap; }
+
+button { cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+
+.btn-solid { background: var(--accent); color: #fff; border: none; border-radius: 8px; padding: 9px 16px; font-size: 0.88rem; font-family: var(--font-sans); font-weight: 600; }
+.btn-solid:hover:not(:disabled) { background: var(--accent-dark); }
+.btn-solid.small { padding: 6px 12px; font-size: 0.82rem; }
+.btn-solid.full { width: 100%; }
+
+.btn-quiet { background: transparent; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; font-size: 0.85rem; font-family: var(--font-sans); }
+.btn-quiet:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-dark); }
+.btn-quiet.small { padding: 5px 10px; font-size: 0.78rem; }
+
+.btn-danger.small { background: var(--red); color: #fff; border: none; border-radius: 8px; padding: 5px 10px; font-size: 0.78rem; font-family: var(--font-sans); }
+
+.form-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+.form-row { margin-bottom: 10px; }
+.form-row.two { display: flex; gap: 10px; }
+.form-row.two label { flex: 1; }
+.form-row label { display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; color: var(--ink-soft); }
+.form-row input, .form-row select, .form-row textarea {
+  font-family: var(--font-sans);
+  font-size: 0.92rem;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: var(--paper);
+  box-sizing: border-box;
+  width: 100%;
+}
+.form-row textarea { resize: vertical; font-family: var(--font-sans); }
+.form-row input:focus, .form-row select:focus, .form-row textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+@media (max-width: 480px) {
+  .page { padding-left: 14px; }
+  .header h1 { font-size: 1.6rem; }
+  .row { flex-wrap: wrap; }
+  .row-actions { width: 100%; justify-content: flex-end; margin-top: 4px; }
+  .form-row.two { flex-direction: column; }
+}
+</style>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js";
+  import {
+    initializeFirestore, collection, doc, addDoc, updateDoc, deleteDoc,
+    getDoc, setDoc, onSnapshot, query, where, serverTimestamp,
+    enableIndexedDbPersistence,
+  } from "https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js";
+
+  // Personal, single-user app — no sign-in screen, so there is no Firebase
+  // Auth here. This project holds nothing but this contact list and isn't
+  // linked to anything else; see firestore.rules.txt for the tradeoff this
+  // implies (open rules, scoped only to this one project).
+  const firebaseConfig = {
+    apiKey: "REPLACE_WITH_YOUR_API_KEY",
+    authDomain: "REPLACE_WITH_YOUR_PROJECT.firebaseapp.com",
+    projectId: "REPLACE_WITH_YOUR_PROJECT",
+    storageBucket: "REPLACE_WITH_YOUR_PROJECT.firebasestorage.app",
+    messagingSenderId: "REPLACE_WITH_YOUR_SENDER_ID",
+    appId: "REPLACE_WITH_YOUR_APP_ID",
+  };
+
+  const app = initializeApp(firebaseConfig);
+  // ignoreUndefinedProperties: notes/lastContact etc. are always set here,
+  // but this keeps writes resilient if a field is ever omitted.
+  const db = initializeFirestore(app, { ignoreUndefinedProperties: true });
+  enableIndexedDbPersistence(db).catch(() => {});
+
+  // The rest of the app is a plain (non-module) script relying on inline
+  // onclick="..." handlers, which only resolve against the global scope
+  // classic scripts get automatically — so expose what it needs on window.
+  window.fb = {
+    db, collection, doc, addDoc, updateDoc, deleteDoc,
+    getDoc, setDoc, onSnapshot, query, where, serverTimestamp,
+  };
+  window.dispatchEvent(new Event('fb-ready'));
+</script>
+</head>
+<body>
+
+<div class="page">
+  <header class="header">
+    <h1>Stay-In-Touch Tracker</h1>
+  </header>
+
+  <div id="banner-container"></div>
+
+  <section class="today-section">
+    <h2>Reach out to today</h2>
+    <div id="today-content">
+      <div class="caught-up">Opening your notebook…</div>
+    </div>
+  </section>
+
+  <section class="list-section">
+    <div class="list-header">
+      <h2>Everyone</h2>
+      <button class="btn-solid small" id="add-someone-btn" onclick="startAdd()">+ Add someone</button>
+    </div>
+
+    <div id="form-container"></div>
+
+    <div id="controls-container"></div>
+
+    <div class="rows" id="rows"></div>
+  </section>
+
+  <footer class="footer">
+    <button class="btn-quiet" id="clear-examples-btn" style="display:none" onclick="clearExamples()">Clear example people</button>
+    <button class="btn-quiet" id="export-csv-btn" onclick="exportCSV()" disabled>Export to CSV</button>
+  </footer>
+</div>
+
+<script>
+/* ---------- constants ---------- */
+
+const CADENCE_META = {
+  monthly: { label: "Every month", days: 30 },
+  quarterly: { label: "Every 3 months", days: 90 },
+  biannual: { label: "Twice a year", days: 182 },
+};
+
+const RELATIONSHIP_META = {
+  friend: "Friend",
+  mentor: "Mentor",
+  work: "Work",
+  networking: "Networking",
+};
+
+const RELATIONSHIP_ORDER = ["friend", "mentor", "work", "networking"];
+
+const STATUS_COLOR = {
+  overdue: "var(--red)",
+  dueSoon: "var(--amber)",
+  onTrack: "var(--green)",
+};
+
+/* ---------- date helpers ---------- */
+
+function todayISO() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function exampleDate(daysAgo) {
+  const d = new Date();
+  d.setDate(d.getDate() - daysAgo);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function daysSince(dateStr) {
+  const then = new Date(dateStr + "T00:00:00");
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  return Math.round((now.getTime() - then.getTime()) / 86400000);
+}
+
+function timeAgoText(dateStr) {
+  const d = daysSince(dateStr);
+  if (d <= 0) return "today";
+  if (d === 1) return "yesterday";
+  if (d < 7) return `${d} days ago`;
+  if (d < 14) return "1 week ago";
+  if (d < 30) return `${Math.floor(d / 7)} weeks ago`;
+  if (d < 60) return "1 month ago";
+  if (d < 365) return `${Math.floor(d / 30)} months ago`;
+  const yrs = Math.floor(d / 365);
+  return `${yrs} year${yrs > 1 ? "s" : ""} ago`;
+}
+
+function getStatus(person) {
+  const target = CADENCE_META[person.cadence].days;
+  const d = daysSince(person.lastContact);
+  const overdueBy = d - target;
+  const amberWindow = Math.max(7, Math.round(target * 0.2));
+  let status;
+  if (overdueBy > 0) status = "overdue";
+  else if (overdueBy > -amberWindow) status = "dueSoon";
+  else status = "onTrack";
+  return { overdueBy, status };
+}
+
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+/* ---------- CSV export ---------- */
+
+function escapeCSV(val) {
+  const s = String(val ?? "");
+  if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+
+function exportCSV() {
+  const header = ["Name", "How I know them", "Last talked", "Reach out every", "Notes"];
+  const rows = people.map((p) => [
+    p.name,
+    RELATIONSHIP_META[p.relationship],
+    p.lastContact,
+    CADENCE_META[p.cadence].label,
+    p.notes || "",
+  ]);
+  const csv = [header, ...rows].map((r) => r.map(escapeCSV).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "people.csv";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ============================================================
+   STATE
+   ============================================================ */
+
+let people = [];        // in-memory mirror of the `people` Firestore collection
+let loaded = false;      // has the first snapshot arrived yet
+let lastSyncFailed = false;
+
+let search = "";
+let filter = "all";
+let editingId = null;    // null | 'new' | person id
+let confirmDeleteId = null;
+
+let peopleUnsub = null;
+
+/* ============================================================
+   FIRESTORE WIRING
+   ============================================================ */
+
+async function seedExamplesIfFirstRun() {
+  const seedRef = window.fb.doc(window.fb.db, "meta", "seed");
+  const snap = await window.fb.getDoc(seedRef);
+  if (snap.exists()) return;
+
+  const examples = [
+    {
+      name: "Priya Shah",
+      relationship: "mentor",
+      lastContact: exampleDate(165),
+      cadence: "quarterly",
+      notes: "Talked about her move into angel investing. She offered to introduce me to a hotel operator she trusts in Whistler.",
+      isExample: true,
+    },
+    {
+      name: "Jordan Lee",
+      relationship: "friend",
+      lastContact: exampleDate(24),
+      cadence: "monthly",
+      notes: "Coffee downtown — she's training for a half marathon in November.",
+      isExample: true,
+    },
+    {
+      name: "Marcus Webb",
+      relationship: "work",
+      lastContact: exampleDate(84),
+      cadence: "biannual",
+      notes: "Walked through the Bellevue franchise diligence. He knows a lawyer who's reviewed FDDs before.",
+      isExample: true,
+    },
+    {
+      name: "Aisha Patel",
+      relationship: "networking",
+      lastContact: exampleDate(46),
+      cadence: "monthly",
+      notes: "Met at the hospitality founders dinner. Her birthday is October 12 — send a card. She mentioned a wellness retreat operator in Tofino worth calling.",
+      isExample: true,
+    },
+  ];
+
+  for (const person of examples) {
+    await window.fb.addDoc(window.fb.collection(window.fb.db, "people"), person);
+  }
+  await window.fb.setDoc(seedRef, { seededAt: window.fb.serverTimestamp() });
+}
+
+function subscribeToPeople() {
+  const peopleCol = window.fb.collection(window.fb.db, "people");
+  peopleUnsub = window.fb.onSnapshot(
+    peopleCol,
+    (snap) => {
+      people = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      loaded = true;
+      renderToday();
+      renderControlsIfNeeded();
+      safeRenderRows();
+      renderFooter();
+      setBanner(null);
+    },
+    (err) => {
+      console.error("Sync error:", err);
+      setBanner("Lost connection to cloud sync — your changes are kept on this device and will sync once the connection's back.");
+    }
+  );
+}
+
+window.addEventListener("fb-ready", async () => {
+  try {
+    await seedExamplesIfFirstRun();
+  } catch (e) {
+    console.error("Seeding failed:", e);
+    setBanner("This app can't reach its database right now — check firebaseConfig in index.html and the Firestore rules, then reload.");
+  }
+  subscribeToPeople();
+});
+
+// If firebaseConfig is still the REPLACE_WITH_... placeholder (or is
+// otherwise broken), fb-ready never fires — surface that instead of leaving
+// "Opening your notebook…" up forever with no explanation.
+setTimeout(() => {
+  if (!loaded) {
+    setBanner("This app can't reach its database — firebaseConfig in index.html still needs your real Firebase project's values.");
+  }
+}, 6000);
+
+function writePerson(id, data) {
+  return window.fb.updateDoc(window.fb.doc(window.fb.db, "people", id), data)
+    .then(() => setBanner(null))
+    .catch((e) => {
+      console.error("Save failed:", e);
+      setBanner("Your last change didn't sync. Try it again, and consider exporting a CSV backup just in case.");
+    });
+}
+
+function createPerson(data) {
+  return window.fb.addDoc(window.fb.collection(window.fb.db, "people"), data)
+    .then(() => setBanner(null))
+    .catch((e) => {
+      console.error("Save failed:", e);
+      setBanner("Your last change didn't sync. Try it again, and consider exporting a CSV backup just in case.");
+    });
+}
+
+function removePerson(id) {
+  return window.fb.deleteDoc(window.fb.doc(window.fb.db, "people", id))
+    .catch((e) => {
+      console.error("Delete failed:", e);
+      setBanner("That removal didn't sync. Try it again.");
+    });
+}
+
+/* ============================================================
+   RENDER: banner
+   ============================================================ */
+
+function setBanner(msg) {
+  lastSyncFailed = !!msg;
+  const el = document.getElementById("banner-container");
+  el.innerHTML = msg ? `<div class="banner">${escapeHtml(msg)}</div>` : "";
+}
+
+/* ============================================================
+   RENDER: "Reach out to today"
+   ============================================================ */
+
+function renderToday() {
+  const el = document.getElementById("today-content");
+  if (!loaded) {
+    el.innerHTML = `<div class="caught-up">Opening your notebook…</div>`;
+    return;
+  }
+
+  const overdueTop = people
+    .map((p) => ({ p, ...getStatus(p) }))
+    .filter((x) => x.overdueBy > 0)
+    .sort((a, b) => b.overdueBy - a.overdueBy)
+    .slice(0, 3)
+    .map((x) => x.p);
+
+  if (overdueTop.length > 0) {
+    el.innerHTML = `<div class="today-cards">${overdueTop.map(todayCardHTML).join("")}</div>`;
+  } else if (people.length > 0) {
+    el.innerHTML = `<div class="caught-up">You're all caught up. Nobody's waiting to hear from you today.</div>`;
+  } else {
+    el.innerHTML = `<div class="caught-up">Add the people you want to stay close to, and this is where I'll tell you who to reach out to.</div>`;
+  }
+}
+
+function todayCardHTML(p) {
+  const note = (p.notes || "").trim();
+  return `
+    <div class="today-card">
+      <div class="today-card-top">
+        <span class="today-name">${escapeHtml(p.name)}</span>
+        <span class="tag">${RELATIONSHIP_META[p.relationship]}</span>
+      </div>
+      <div class="today-ago">${timeAgoText(p.lastContact)}</div>
+      ${note ? `<div class="today-note">"${escapeHtml(note)}"</div>` : ""}
+      <button class="btn-solid full" onclick="reachedOut('${p.id}')">I reached out</button>
+    </div>
+  `;
+}
+
+function reachedOut(id) {
+  writePerson(id, { lastContact: todayISO() });
+}
+
+/* ============================================================
+   RENDER: controls (search + filter chips)
+   ============================================================ */
+
+function renderControls() {
+  const el = document.getElementById("controls-container");
+  if (people.length === 0) {
+    el.innerHTML = "";
+    return;
+  }
+  el.innerHTML = `
+    <div class="controls">
+      <input class="search" type="text" placeholder="Search by name" id="search-input" value="${escapeHtml(search)}" />
+      <div class="filter-chips">
+        ${["all", ...RELATIONSHIP_ORDER].map((k) => `
+          <button class="chip${filter === k ? " chip-active" : ""}" data-filter="${k}" onclick="setFilter('${k}')">
+            ${k === "all" ? "All" : RELATIONSHIP_META[k]}
+          </button>
+        `).join("")}
+      </div>
+    </div>
+  `;
+  const input = document.getElementById("search-input");
+  input.addEventListener("input", (e) => {
+    search = e.target.value;
+    safeRenderRows();
+  });
+}
+
+// Called on every sync update. Only actually rebuilds the search box/chips
+// when whether they should exist at all has changed (no people <-> some
+// people) — otherwise leaves the search input's DOM node alone so a sync
+// update arriving mid-keystroke (e.g. from an unrelated edit elsewhere)
+// never steals focus or drops what's been typed.
+function renderControlsIfNeeded() {
+  const el = document.getElementById("controls-container");
+  const shouldShow = people.length > 0;
+  const isShowing = el.children.length > 0;
+  if (shouldShow !== isShowing) renderControls();
+}
+
+function setFilter(k) {
+  filter = k;
+  renderControls();
+  safeRenderRows();
+}
+
+/* ============================================================
+   RENDER: rows ("Everyone")
+   ============================================================ */
+
+// The 'new' form lives in #form-container, outside #rows, so it's always
+// safe to rebuild rows while adding — but rebuilding while editing an
+// *existing* row (its form lives inline, inside #rows) would tear down
+// that form and silently drop whatever's been typed. Callers that aren't
+// themselves opening/closing that specific form (search, filter chips,
+// incoming sync updates) go through this guard instead of renderRows().
+function safeRenderRows() {
+  if (editingId !== null && editingId !== "new") return;
+  renderRows();
+}
+
+function renderRows() {
+  const el = document.getElementById("rows");
+  el.classList.toggle("frozen", editingId !== null);
+
+  const q = search.trim().toLowerCase();
+  const sortedFiltered = people
+    .filter((p) => (filter === "all" ? true : p.relationship === filter))
+    .filter((p) => (q ? p.name.toLowerCase().includes(q) : true))
+    .map((p) => ({ p, ...getStatus(p) }))
+    .sort((a, b) => b.overdueBy - a.overdueBy)
+    .map((x) => x.p);
+
+  if (loaded && sortedFiltered.length === 0) {
+    el.innerHTML = `<div class="empty">${
+      people.length === 0
+        ? "No one here yet — add the first person above."
+        : "No one matches that search."
+    }</div>`;
+    return;
+  }
+
+  el.innerHTML = sortedFiltered
+    .map((p) => (editingId === p.id ? formCardHTML(p, "Save changes") : rowHTML(p)))
+    .join("");
+
+  if (editingId !== null) {
+    const person = sortedFiltered.find((p) => p.id === editingId);
+    if (person) wireForm(person);
+  }
+}
+
+function rowHTML(p) {
+  const { status } = getStatus(p);
+  const note = (p.notes || "").trim();
+  const notePreview = note.length > 90 ? note.slice(0, 90).trim() + "…" : note;
+
+  if (confirmDeleteId === p.id) {
+    return `
+      <div class="row">
+        <span class="dot" style="background:${STATUS_COLOR[status]}"></span>
+        <div class="row-main">
+          <div class="row-line1"><span class="row-name">${escapeHtml(p.name)}</span><span class="tag">${RELATIONSHIP_META[p.relationship]}</span></div>
+          <div class="row-line2"><span class="row-ago">Talked ${timeAgoText(p.lastContact)}</span>${notePreview ? `<span class="row-note">— ${escapeHtml(notePreview)}</span>` : ""}</div>
+        </div>
+        <div class="row-confirm">
+          <span>Remove ${escapeHtml(p.name)}?</span>
+          <button class="btn-quiet small" onclick="cancelDelete()">Cancel</button>
+          <button class="btn-danger small" onclick="deletePerson('${p.id}')">Yes, remove</button>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="row">
+      <span class="dot" style="background:${STATUS_COLOR[status]}"></span>
+      <div class="row-main">
+        <div class="row-line1"><span class="row-name">${escapeHtml(p.name)}</span><span class="tag">${RELATIONSHIP_META[p.relationship]}</span></div>
+        <div class="row-line2"><span class="row-ago">Talked ${timeAgoText(p.lastContact)}</span>${notePreview ? `<span class="row-note">— ${escapeHtml(notePreview)}</span>` : ""}</div>
+      </div>
+      <div class="row-actions">
+        <button class="btn-quiet small" onclick="startEdit('${p.id}')">Edit</button>
+        <button class="btn-quiet small" onclick="startDelete('${p.id}')">Remove</button>
+      </div>
+    </div>
+  `;
+}
+
+function startDelete(id) {
+  confirmDeleteId = id;
+  renderRows();
+}
+function cancelDelete() {
+  confirmDeleteId = null;
+  renderRows();
+}
+function deletePerson(id) {
+  confirmDeleteId = null;
+  removePerson(id);
+  renderRows();
+}
+
+/* ============================================================
+   RENDER: add / edit form
+   ============================================================ */
+
+function formCardHTML(draft, saveLabel) {
+  return `
+    <div class="form-card" data-form-id="${draft.id || "new"}">
+      <div class="form-row">
+        <label>Name
+          <input type="text" id="f-name" value="${escapeHtml(draft.name)}" placeholder="Their name" />
+        </label>
+      </div>
+      <div class="form-row two">
+        <label>How I know them
+          <select id="f-relationship">
+            ${RELATIONSHIP_ORDER.map((k) => `<option value="${k}"${draft.relationship === k ? " selected" : ""}>${RELATIONSHIP_META[k]}</option>`).join("")}
+          </select>
+        </label>
+        <label>Last talked
+          <input type="date" id="f-lastContact" value="${draft.lastContact}" max="${todayISO()}" />
+        </label>
+      </div>
+      <div class="form-row">
+        <label>Stay in touch
+          <select id="f-cadence">
+            ${Object.keys(CADENCE_META).map((k) => `<option value="${k}"${draft.cadence === k ? " selected" : ""}>${CADENCE_META[k].label}</option>`).join("")}
+          </select>
+        </label>
+      </div>
+      <div class="form-row">
+        <label>Notes — what we last talked about
+          <textarea id="f-notes" rows="3" placeholder="So you can pick up where you left off...">${escapeHtml(draft.notes || "")}</textarea>
+        </label>
+      </div>
+      <div class="form-actions">
+        <button class="btn-quiet" onclick="cancelForm()">Cancel</button>
+        <button class="btn-solid" id="f-save-btn" disabled>${saveLabel}</button>
+      </div>
+    </div>
+  `;
+}
+
+function wireForm(draft) {
+  const nameInput = document.getElementById("f-name");
+  const saveBtn = document.getElementById("f-save-btn");
+  const updateSaveEnabled = () => { saveBtn.disabled = !nameInput.value.trim(); };
+  nameInput.addEventListener("input", updateSaveEnabled);
+  updateSaveEnabled();
+  saveBtn.addEventListener("click", () => saveForm(draft.id));
+}
+
+function startAdd() {
+  editingId = "new";
+  confirmDeleteId = null;
+  document.getElementById("add-someone-btn").style.display = "none";
+  document.getElementById("form-container").innerHTML = formCardHTML(
+    { id: null, name: "", relationship: "friend", lastContact: todayISO(), cadence: "quarterly", notes: "" },
+    "Add them"
+  );
+  wireForm({ id: null });
+  renderRows();
+}
+
+function startEdit(id) {
+  const p = people.find((x) => x.id === id);
+  if (!p) return;
+  editingId = id;
+  confirmDeleteId = null;
+  renderRows();
+}
+
+function cancelForm() {
+  editingId = null;
+  document.getElementById("form-container").innerHTML = "";
+  document.getElementById("add-someone-btn").style.display = "";
+  renderRows();
+}
+
+function saveForm(id) {
+  const name = document.getElementById("f-name").value.trim();
+  if (!name) return;
+  const data = {
+    name,
+    relationship: document.getElementById("f-relationship").value,
+    lastContact: document.getElementById("f-lastContact").value,
+    cadence: document.getElementById("f-cadence").value,
+    notes: document.getElementById("f-notes").value,
+  };
+
+  const finish = () => {
+    editingId = null;
+    document.getElementById("form-container").innerHTML = "";
+    document.getElementById("add-someone-btn").style.display = "";
+    renderRows();
+  };
+
+  if (id) {
+    writePerson(id, data).then(finish);
+  } else {
+    createPerson({ ...data, isExample: false }).then(finish);
+  }
+}
+
+/* ============================================================
+   RENDER: footer
+   ============================================================ */
+
+function renderFooter() {
+  const hasExamples = people.some((p) => p.isExample);
+  document.getElementById("clear-examples-btn").style.display = hasExamples ? "" : "none";
+  document.getElementById("export-csv-btn").disabled = people.length === 0;
+}
+
+function clearExamples() {
+  const examples = people.filter((p) => p.isExample);
+  Promise.all(examples.map((p) => removePerson(p.id)));
+}
+
+/* ============================================================
+   SERVICE WORKER
+   ============================================================ */
+
+if ("serviceWorker" in navigator) {
+  // updateViaCache: 'none' forces the browser to always fetch sw.js fresh
+  // from the network when checking for updates, bypassing both its own HTTP
+  // cache and GitHub Pages' Cache-Control on this file — without it, updates
+  // can sit invisible for a while after a deploy.
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }));
+}
+
+/* ---------- initial paint ---------- */
+renderToday();
+renderControls();
+renderRows();
+renderFooter();
+</script>
+</body>
+</html>

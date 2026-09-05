@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // This app has no sign-in screen, so there's no request.auth to scope
+    // access to. That's fine here ONLY because this Firebase project holds
+    // nothing but this one contact list and isn't linked to anything else —
+    // it's not shared or published anywhere. Anyone who obtained this
+    // project's config (visible in index.html's source, since the site is
+    // public) could read/write this data; there's no login wall behind it.
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}
