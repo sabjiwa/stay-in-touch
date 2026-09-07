@@ -235,12 +235,12 @@ button:disabled { opacity: 0.45; cursor: default; }
   // linked to anything else; see firestore.rules.txt for the tradeoff this
   // implies (open rules, scoped only to this one project).
   const firebaseConfig = {
-    apiKey: "REPLACE_WITH_YOUR_API_KEY",
-    authDomain: "REPLACE_WITH_YOUR_PROJECT.firebaseapp.com",
-    projectId: "REPLACE_WITH_YOUR_PROJECT",
-    storageBucket: "REPLACE_WITH_YOUR_PROJECT.firebasestorage.app",
-    messagingSenderId: "REPLACE_WITH_YOUR_SENDER_ID",
-    appId: "REPLACE_WITH_YOUR_APP_ID",
+    apiKey: "AIzaSyAIWDZnTsUhTJbrw7CoTYQ-AroiSL-STrU",
+    authDomain: "stay-in-touch-3a65e.firebaseapp.com",
+    projectId: "stay-in-touch-3a65e",
+    storageBucket: "stay-in-touch-3a65e.firebasestorage.app",
+    messagingSenderId: "811423283967",
+    appId: "1:811423283967:web:9f74dbd039776181df6aca",
   };
 
   const app = initializeApp(firebaseConfig);
@@ -502,12 +502,12 @@ window.addEventListener("fb-ready", async () => {
   subscribeToPeople();
 });
 
-// If firebaseConfig is still the REPLACE_WITH_... placeholder (or is
-// otherwise broken), fb-ready never fires — surface that instead of leaving
-// "Opening your notebook…" up forever with no explanation.
+// If Firebase can't come up (bad config, blocked network, Firestore not yet
+// enabled on the project), fb-ready never fires — surface that instead of
+// leaving "Opening your notebook…" up forever with no explanation.
 setTimeout(() => {
   if (!loaded) {
-    setBanner("This app can't reach its database — firebaseConfig in index.html still needs your real Firebase project's values.");
+    setBanner("This app can't reach its database. Check that Firestore is enabled for this Firebase project and that your connection's working, then reload.");
   }
 }, 6000);
 
