@@ -372,6 +372,11 @@ function getStatus(person) {
   return { overdueBy, status };
 }
 
+// Most overdue first; people tied on days are listed A-Z by name.
+function byMostOverdue(a, b) {
+  return b.overdueBy - a.overdueBy || a.p.name.localeCompare(b.p.name, undefined, { sensitivity: "base" });
+}
+
 function escapeHtml(str) {
   return String(str ?? "")
     .replace(/&/g, "&amp;")
@@ -579,7 +584,7 @@ function renderToday() {
   const overdueTop = people
     .map((p) => ({ p, ...getStatus(p) }))
     .filter((x) => x.overdueBy > 0)
-    .sort((a, b) => b.overdueBy - a.overdueBy)
+    .sort(byMostOverdue)
     .slice(0, 3)
     .map((x) => x.p);
 
@@ -683,7 +688,7 @@ function renderRows() {
     .filter((p) => (filter === "all" ? true : p.relationship === filter))
     .filter((p) => (q ? p.name.toLowerCase().includes(q) : true))
     .map((p) => ({ p, ...getStatus(p) }))
-    .sort((a, b) => b.overdueBy - a.overdueBy)
+    .sort(byMostOverdue)
     .map((x) => x.p);
 
   if (loaded && sortedFiltered.length === 0) {
