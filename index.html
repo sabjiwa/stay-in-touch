@@ -185,6 +185,8 @@ h2 {
 .empty { color: var(--ink-soft); font-size: 0.9rem; padding: 16px 4px; }
 
 .footer { display: flex; gap: 10px; margin-top: 32px; flex-wrap: wrap; }
+.import-card { margin: 24px 0 0; font-size: 0.9rem; line-height: 1.5; }
+.import-card p { margin: 0 0 10px; }
 
 button { cursor: pointer; }
 button:disabled { opacity: 0.45; cursor: default; }
@@ -306,9 +308,13 @@ button:disabled { opacity: 0.45; cursor: default; }
     <div class="rows" id="rows"></div>
   </section>
 
+  <div id="import-container"></div>
+
   <footer class="footer">
     <button class="btn-quiet" id="clear-examples-btn" style="display:none" onclick="clearExamples()">Clear example people</button>
     <button class="btn-quiet" id="export-csv-btn" onclick="exportCSV()" disabled>Export to CSV</button>
+    <button class="btn-quiet" id="import-csv-btn" onclick="document.getElementById('import-file').click()" disabled>Import from CSV</button>
+    <input type="file" id="import-file" accept=".csv,text/csv" hidden onchange="chooseImportFile(this)" />
   </footer>
 </div>
 
@@ -443,6 +449,125 @@ function exportCSV() {
   a.click();
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
+}
+
+/* ---------- CSV import ---------- */
+
+// Reads standard CSV: quoted fields may hold commas, quotes and line breaks.
+function parseCSV(text) {
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  const src = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c !== '"') field += c;
+      else if (src[i + 1] === '"') { field += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && field === "") quoted = true;
+    else if (c === ",") { row.push(field); field = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && src[i + 1] === "\n") i++;
+      row.push(field); rows.push(row); row = []; field = "";
+    } else field += c;
+  }
+  if (field !== "" || row.length) { row.push(field); rows.push(row); }
+  return rows.filter((r) => r.some((v) => v.trim() !== ""));
+}
+
+function isPastOrTodayDate(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + "T00:00:00Z");
+  return !isNaN(d) && d.toISOString().slice(0, 10) === s && s <= todayISO();
+}
+
+function personKey(p) {
+  return [p.name, p.phone, p.email].map((v) => (v || "").trim().toLowerCase()).join("|");
+}
+
+// Turns an exported file back into people. Returns null if it isn't one.
+function readImport(text) {
+  const [header, ...rows] = parseCSV(text);
+  if (!header) return null;
+  const names = header.map((h) => h.trim().toLowerCase());
+  if (!names.includes("name") || !names.includes("last talked")) return null;
+
+  const keyFor = (map, label, fallback) => {
+    const wanted = label.toLowerCase();
+    if (!wanted) return fallback;
+    return Object.keys(map).find((k) => (map[k].label || map[k]).toLowerCase() === wanted);
+  };
+  const existing = new Set(people.map(personKey));
+  const result = { toAdd: [], alreadyHere: 0, unreadable: [] };
+
+  rows.forEach((r, i) => {
+    const get = (column) => r[names.indexOf(column)] ?? "";
+    const person = {
+      name: get("name").trim(),
+      phone: get("phone").trim(),
+      email: get("email").trim(),
+      relationship: keyFor(RELATIONSHIP_META, get("how i know them").trim(), "friend"),
+      lastContact: get("last talked").trim(),
+      cadence: keyFor(CADENCE_META, get("reach out every").trim(), "quarterly"),
+      notes: get("notes"),
+      isExample: false,
+    };
+    if (!person.name || !person.relationship || !person.cadence || !isPastOrTodayDate(person.lastContact)) {
+      result.unreadable.push(person.name || `row ${i + 2}`);
+    } else if (existing.has(personKey(person))) {
+      result.alreadyHere++;
+    } else {
+      result.toAdd.push(person);
+    }
+  });
+  return result;
+}
+
+let pendingImport = null;
+
+function chooseImportFile(input) {
+  const file = input.files[0];
+  input.value = ""; // so the same file can be picked again
+  if (!file) return;
+  file.text()
+    .then((text) => { pendingImport = readImport(text); renderImport(pendingImport); })
+    .catch(() => { pendingImport = null; renderImport(null); });
+}
+
+function renderImport(result) {
+  const el = document.getElementById("import-container");
+  const lines = [];
+  const count = result ? result.toAdd.length : 0;
+  const people_ = (n) => `${n} ${n === 1 ? "person" : "people"}`;
+  if (!result) {
+    lines.push("I couldn't read that file. Choose a CSV exported from this app.");
+  } else {
+    lines.push(count ? `Ready to add ${people_(count)}.` : "There's nobody new to add from this file.");
+    if (result.alreadyHere) lines.push(`Skipping ${people_(result.alreadyHere)} already on your list.`);
+    if (result.unreadable.length) {
+      lines.push(`Couldn't read: ${result.unreadable.join(", ")}. Check the name, the date (YYYY-MM-DD, not in the future) and the dropdown wording.`);
+    }
+  }
+  el.innerHTML = `
+    <div class="form-card import-card">
+      ${lines.map((l) => `<p>${escapeHtml(l)}</p>`).join("")}
+      <div class="form-actions">
+        <button class="btn-quiet" onclick="closeImport()">${count ? "Cancel" : "Close"}</button>
+        ${count ? `<button class="btn-solid" onclick="confirmImport()">Add ${people_(count)}</button>` : ""}
+      </div>
+    </div>`;
+  el.scrollIntoView({ block: "nearest" });
+}
+
+function closeImport() {
+  pendingImport = null;
+  document.getElementById("import-container").innerHTML = "";
+}
+
+function confirmImport() {
+  const toAdd = pendingImport ? pendingImport.toAdd : [];
+  closeImport(); // first, so a second tap can't add everyone twice
+  toAdd.forEach(createPerson);
 }
 
 /* ============================================================
@@ -901,6 +1026,8 @@ function renderFooter() {
   const hasExamples = people.some((p) => p.isExample);
   document.getElementById("clear-examples-btn").style.display = hasExamples ? "" : "none";
   document.getElementById("export-csv-btn").disabled = people.length === 0;
+  // wait for the list to load, so duplicates can be spotted
+  document.getElementById("import-csv-btn").disabled = !loaded;
 }
 
 function clearExamples() {

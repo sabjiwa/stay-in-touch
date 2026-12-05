@@ -1,4 +1,4 @@
-const CACHE_NAME = 'in-touch-v6';
+const CACHE_NAME = 'in-touch-v7';
 const APP_SHELL = [
   './index.html',
   './manifest.json',
