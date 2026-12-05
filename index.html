@@ -172,6 +172,9 @@ h2 {
 .row-name { font-family: var(--font-serif); font-weight: 600; font-size: 1rem; }
 .row-line2 { margin-top: 2px; font-size: 0.85rem; color: var(--ink-soft); display: flex; gap: 6px; flex-wrap: wrap; }
 .row-note { overflow: hidden; text-overflow: ellipsis; }
+.contact-line { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 3px; font-size: 0.85rem; }
+.contact-line a { color: var(--accent-dark); overflow-wrap: anywhere; }
+.today-card .contact-line { margin: 0 0 10px; }
 .row-actions { display: flex; gap: 4px; flex: none; }
 .row-confirm { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 0.85rem; color: var(--ink); }
 
@@ -378,6 +381,19 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+// Phone and email are both optional; show only what's there, as tap-to-call
+// and tap-to-email links.
+function contactHTML(p) {
+  const phone = (p.phone || "").trim();
+  const email = (p.email || "").trim();
+  if (!phone && !email) return "";
+  return `<div class="contact-line">${
+    phone ? `<a href="tel:${escapeHtml(phone.replace(/[^0-9+*#,;]/g, ""))}">${escapeHtml(phone)}</a>` : ""
+  }${
+    email ? `<a href="mailto:${escapeHtml(email)}">${escapeHtml(email)}</a>` : ""
+  }</div>`;
+}
+
 /* ---------- CSV export ---------- */
 
 function escapeCSV(val) {
@@ -387,9 +403,11 @@ function escapeCSV(val) {
 }
 
 function exportCSV() {
-  const header = ["Name", "How I know them", "Last talked", "Reach out every", "Notes"];
+  const header = ["Name", "Phone", "Email", "How I know them", "Last talked", "Reach out every", "Notes"];
   const rows = people.map((p) => [
     p.name,
+    p.phone || "",
+    p.email || "",
     RELATIONSHIP_META[p.relationship],
     p.lastContact,
     CADENCE_META[p.cadence].label,
@@ -583,6 +601,7 @@ function todayCardHTML(p) {
         <span class="tag">${RELATIONSHIP_META[p.relationship]}</span>
       </div>
       <div class="today-ago">${timeAgoText(p.lastContact)}</div>
+      ${contactHTML(p)}
       ${note ? `<div class="today-note">"${escapeHtml(note)}"</div>` : ""}
       <button class="btn-solid full" onclick="reachedOut('${p.id}')">I reached out</button>
     </div>
@@ -698,6 +717,7 @@ function rowHTML(p) {
         <div class="row-main">
           <div class="row-line1"><span class="row-name">${escapeHtml(p.name)}</span><span class="tag">${RELATIONSHIP_META[p.relationship]}</span></div>
           <div class="row-line2"><span class="row-ago">Talked ${timeAgoText(p.lastContact)}</span>${notePreview ? `<span class="row-note">— ${escapeHtml(notePreview)}</span>` : ""}</div>
+          ${contactHTML(p)}
         </div>
         <div class="row-confirm">
           <span>Remove ${escapeHtml(p.name)}?</span>
@@ -714,6 +734,7 @@ function rowHTML(p) {
       <div class="row-main">
         <div class="row-line1"><span class="row-name">${escapeHtml(p.name)}</span><span class="tag">${RELATIONSHIP_META[p.relationship]}</span></div>
         <div class="row-line2"><span class="row-ago">Talked ${timeAgoText(p.lastContact)}</span>${notePreview ? `<span class="row-note">— ${escapeHtml(notePreview)}</span>` : ""}</div>
+          ${contactHTML(p)}
       </div>
       <div class="row-actions">
         <button class="btn-quiet small" onclick="startEdit('${p.id}')">Edit</button>
@@ -747,6 +768,16 @@ function formCardHTML(draft, saveLabel) {
       <div class="form-row">
         <label>Name
           <input type="text" id="f-name" value="${escapeHtml(draft.name)}" placeholder="Their name" />
+        </label>
+      </div>
+      <div class="form-row">
+        <label>Phone (optional)
+          <input type="tel" id="f-phone" value="${escapeHtml(draft.phone)}" />
+        </label>
+      </div>
+      <div class="form-row">
+        <label>Email (optional)
+          <input type="email" id="f-email" value="${escapeHtml(draft.email)}" />
         </label>
       </div>
       <div class="form-row two">
@@ -793,7 +824,7 @@ function startAdd() {
   confirmDeleteId = null;
   document.getElementById("add-someone-btn").style.display = "none";
   document.getElementById("form-container").innerHTML = formCardHTML(
-    { id: null, name: "", relationship: "friend", lastContact: todayISO(), cadence: "quarterly", notes: "" },
+    { id: null, name: "", phone: "", email: "", relationship: "friend", lastContact: todayISO(), cadence: "quarterly", notes: "" },
     "Add them"
   );
   wireForm({ id: null });
@@ -820,6 +851,8 @@ function saveForm(id) {
   if (!name) return;
   const data = {
     name,
+    phone: document.getElementById("f-phone").value.trim(),
+    email: document.getElementById("f-email").value.trim(),
     relationship: document.getElementById("f-relationship").value,
     lastContact: document.getElementById("f-lastContact").value,
     cadence: document.getElementById("f-cadence").value,
