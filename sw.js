@@ -1,4 +1,4 @@
-const CACHE_NAME = 'in-touch-v7';
+const CACHE_NAME = 'in-touch-v8';
 const APP_SHELL = [
   './index.html',
   './manifest.json',
@@ -9,7 +9,11 @@ const APP_SHELL = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL))
+    // 'reload' skips the browser's own cache, which could otherwise hand a
+    // new version of this worker the previous version of the page
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.addAll(APP_SHELL.map((url) => new Request(url, { cache: 'reload' })))
+    )
   );
   self.skipWaiting();
 });
@@ -23,21 +27,32 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// Cache-first for same-origin app files; network-only for cross-origin
-// requests (Firebase Auth/Firestore), which already fail gracefully in-app
-// when offline (Firestore's own IndexedDB persistence takes over).
+// The page itself comes from the network first, so an update shows the next
+// time the app is opened; the saved copy is for when there's no connection.
+// Icons and the manifest come from the cache first. Cross-origin requests
+// (Firebase) are left alone: Firestore handles being offline itself.
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
+  const request = event.request;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin || request.method !== 'GET') return;
 
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((res) => {
+  const fromNetwork = (options) =>
+    fetch(request, options).then((res) => {
+      if (res.ok) {
         const copy = res.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        return res;
-      });
-    })
-  );
+        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+      }
+      return res;
+    });
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fromNetwork({ cache: 'no-cache' }).catch(() =>
+        caches.match(request).then((cached) => cached || caches.match('./index.html'))
+      )
+    );
+    return;
+  }
+
+  event.respondWith(caches.match(request).then((cached) => cached || fromNetwork()));
 });
