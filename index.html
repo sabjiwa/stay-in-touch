@@ -217,6 +217,17 @@ button:disabled { opacity: 0.45; cursor: default; }
   width: 100%;
 }
 .form-row textarea { resize: vertical; font-family: var(--font-sans); }
+/* iPhones give date fields their own width; make them match the other fields */
+.form-row input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 2.4rem;
+}
+.form-row input[type="date"]::-webkit-date-and-time-value { text-align: left; margin: 0; }
+.form-row.two label { min-width: 0; }
 .form-row input:focus, .form-row select:focus, .form-row textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
